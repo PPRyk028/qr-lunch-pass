@@ -1,3 +1,11 @@
 # LunchPass
 
-Run `npm ci` and `npm run dev`. The Fastify server exposes `GET /health` on port 3000 by default.
+Create a PostgreSQL database, copy `.env.example` to `.env`, and set `DATABASE_URL`.
+
+```sh
+npm ci
+npx tsx --env-file=.env scripts/migrate.ts
+npm run dev
+```
+
+Check `GET /health` on port 3000.
