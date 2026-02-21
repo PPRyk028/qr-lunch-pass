@@ -7,7 +7,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "dev": "node --watch --env-file=.env --import tsx src/server.ts",
-    "migrate": "tsx scripts/migrate.ts"
+    "migrate": "tsx scripts/migrate.ts",
+    "test": "tsx --test tests/**/*.test.ts"
   },
   "dependencies": {
     "fastify": "^5.2.1",
