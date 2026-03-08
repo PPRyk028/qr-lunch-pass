@@ -1,6 +1,6 @@
 # LunchPass
 
-Create a PostgreSQL database, copy `.env.example` to `.env`, and set `DATABASE_URL`.
+Create a PostgreSQL database, copy `.env.example` to `.env`, and set `DATABASE_URL`. Set the `INITIAL_*` credentials for the first admin and scanner.
 
 ```sh
 npm ci
