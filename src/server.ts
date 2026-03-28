@@ -1,9 +1,8 @@
-import Fastify from 'fastify';
+import { buildApp } from './app.js';
 import { seedUsers } from './auth.js';
 import { createDatabase } from './db.js';
 
 const db = createDatabase();
 await seedUsers(db);
-const app = Fastify();
-app.get('/health', async () => ({ status: 'ok' }));
+const app = await buildApp(db, process.env.NODE_ENV === 'production');
 await app.listen({ port: Number(process.env.PORT ?? 3000) });

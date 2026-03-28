@@ -21,6 +21,18 @@ export async function passwordMatches(password: string, stored: string): Promise
   return actual.length === expectedBuffer.length && timingSafeEqual(actual, expectedBuffer);
 }
 
+export function randomToken(): string {
+  return randomBytes(32).toString('base64url');
+}
+
+export async function currentStaff(db: Pool, sessionId: string | undefined): Promise<Staff | undefined> {
+  if (!sessionId) return undefined;
+  const { rows } = await db.query(
+    `SELECT u.id, u.role FROM sessions s JOIN staff_users u ON u.id = s.staff_user_id
+     WHERE s.id = $1 AND s.expires_at > now()`, [sessionId]);
+  return rows[0];
+}
+
 export async function seedUsers(db: Pool): Promise<void> {
   if ((await db.query('SELECT 1 FROM staff_users LIMIT 1')).rows.length) return;
   const env = process.env;
