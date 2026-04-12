@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildApp } from '../src/app.js';
+
+function fakeDb(row: unknown, role: 'scanner' | 'admin' = 'scanner') {
+  const sessions = new Set(['s']);
+  return {
+    async query(sql: string, values?: unknown[]) {
+      if (sql.startsWith('SELECT') && sql.includes('FROM sessions')) {
+        return { rows: sessions.has(String(values?.[0])) ? [{ id: 7, role }] : [] };
+      }
+      if (sql.startsWith('DELETE FROM sessions')) {
+        sessions.delete(String(values?.[0]));
+        return { rows: [] };
+      }
+      if (sql.includes('FROM eligibility')) return { rows: row ? [row] : [] };
+      throw new Error(`Unexpected SQL: ${sql}`);
+    },
+    async connect() { throw new Error('not used'); }
+  } as any;
+}
+
+const auth = { cookies: { session: 's', csrf: 'c' }, headers: { 'x-csrf-token': 'c' } };
+
+test('verification returns the minimum correct status payload', async () => {
+  for (const [row, status] of [[{ eligible: true, expiry_date: null }, 'eligible'], [{ eligible: false, expiry_date: null }, 'not_eligible'], [{ eligible: true, expiry_date: '2000-01-01' }, 'expired'], [undefined, 'unknown']] as const) {
+    const app = await buildApp(fakeDb(row), false);
+    const reply = await app.inject({ method: 'POST', url: '/api/verify', ...auth, payload: { studentNumber: '12345' } });
+    assert.equal(reply.statusCode, 200);
+    assert.deepEqual(reply.json(), { status });
+    assert.equal(reply.headers['cache-control'], 'no-store');
+    await app.close();
+  }
+});
+
+test('requests without a CSRF token are rejected even when neither cookie nor header is present', async () => {
+  const app = await buildApp(fakeDb(undefined), false);
+  const reply = await app.inject({ method: 'POST', url: '/api/verify', cookies: { session: 's' }, payload: { studentNumber: '12345' } });
+  assert.equal(reply.statusCode, 403);
+  await app.close();
+});

@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { currentStaff, passwordMatches, randomToken, type Role, type Staff } from './auth.js';
+import { eligibilityStatus, validStudentNumber, type EligibilityRow } from './eligibility.js';
 
 const sessionSeconds = 8 * 60 * 60;
 
@@ -12,6 +13,12 @@ class HttpError extends Error {
 
 function body(request: FastifyRequest): Record<string, unknown> {
   return (request.body ?? {}) as Record<string, unknown>;
+}
+
+function studentNumber(request: FastifyRequest): string {
+  const { studentNumber } = body(request);
+  if (!validStudentNumber(studentNumber)) throw new HttpError(400, 'Invalid student number');
+  return studentNumber;
 }
 
 export async function routes(app: FastifyInstance, { db, secureCookies }: { db: Pool; secureCookies: boolean }) {
@@ -27,6 +34,11 @@ export async function routes(app: FastifyInstance, { db, secureCookies }: { db: 
     if (!staff || (role === 'admin' && staff.role !== 'admin')) throw new HttpError(401, 'Unauthorised');
     verifyCsrf(request);
     return staff;
+  }
+
+  async function findEligibility(studentNumber: string): Promise<EligibilityRow | undefined> {
+    const { rows } = await db.query('SELECT eligible, expiry_date::text FROM eligibility WHERE student_number = $1', [studentNumber]);
+    return rows[0];
   }
 
   app.addHook('onRequest', async (_request, reply) => {
@@ -52,6 +64,11 @@ export async function routes(app: FastifyInstance, { db, secureCookies }: { db: 
     }
     reply.clearCookie('session', cookieOptions).clearCookie('csrf', cookieOptions);
     return { ok: true };
+  });
+
+  app.post('/api/verify', { config: { rateLimit: { max: 90, timeWindow: '1 minute' } } }, async (request) => {
+    await authorize(request, 'scanner');
+    return { status: eligibilityStatus(await findEligibility(studentNumber(request))) };
   });
 
 }
