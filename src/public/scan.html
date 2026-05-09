@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LunchPass Scanner</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="scan">
+  <main>
+    <h1>LunchPass</h1>
+    <p id="login-note">Sign in with a scanner or admin account.</p>
+    <p id="login-error" aria-live="polite"></p>
+    <form id="login">
+      <input name="username" autocomplete="username" placeholder="Username" aria-label="Username" required>
+      <input name="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required>
+      <button>Sign in</button>
+    </form>
+    <section id="scanner" hidden>
+      <form id="verify">
+        <input name="studentNumber" inputmode="numeric" pattern="[0-9]{1,20}" aria-label="Student number" required>
+        <button>Verify</button>
+      </form>
+      <p id="result" class="ready" aria-live="assertive">READY TO VERIFY</p>
+      <button id="logout">Log out</button>
+    </section>
+  </main>
+  <script type="module" src="/scan.js"></script>
+</body>
+</html>
