@@ -17,14 +17,13 @@
       <button>Sign in</button>
     </form>
     <section id="scanner" hidden>
-      <form id="verify">
-        <input name="studentNumber" inputmode="numeric" pattern="[0-9]{1,20}" aria-label="Student number" required>
-        <button>Verify</button>
-      </form>
-      <p id="result" class="ready" aria-live="assertive">READY TO VERIFY</p>
+      <video id="camera" playsinline></video>
+      <p id="result" class="ready" aria-live="assertive">READY TO SCAN</p>
+      <button id="restart">Restart camera</button>
       <button id="logout">Log out</button>
     </section>
   </main>
+  <script src="/zxing-browser.min.js"></script>
   <script type="module" src="/scan.js"></script>
 </body>
 </html>

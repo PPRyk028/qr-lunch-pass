@@ -9,6 +9,7 @@ button { background: #12355b; color: #fff; border: 0; font-weight: 700; cursor: 
 .scan { background: #101820; color: #fff; }
 .scan main { max-width: 760px; text-align: center; }
 .scan input { width: min(100%, 240px); }
+#camera { display: block; width: 100%; max-height: 65vh; background: #000; border-radius: 12px; object-fit: cover; }
 #result { font-weight: 800; font-size: clamp(2rem, 10vw, 4rem); padding: 24px; border-radius: 12px; }
 .eligible { background: #0c6b42; }
 .not_eligible { background: #9e2a2b; }

@@ -1,6 +1,6 @@
 # LunchPass
 
-Sign in at `/scan` and enter a student number to check eligibility.
+Sign in at `/scan` to check student QR codes. Camera access requires HTTPS outside localhost.
 
 Create a PostgreSQL database, copy `.env.example` to `.env`, and set `DATABASE_URL`. Set the `INITIAL_*` credentials for the first admin and scanner.
 
