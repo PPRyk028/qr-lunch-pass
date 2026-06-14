@@ -33,6 +33,19 @@ test('verification returns the minimum correct status payload', async () => {
   }
 });
 
+test('student lookup requires an admin and preserves the student number', async () => {
+  const scannerApp = await buildApp(fakeDb(undefined), false);
+  const denied = await scannerApp.inject({ method: 'POST', url: '/api/admin/lookup', ...auth, payload: { studentNumber: '00123' } });
+  assert.equal(denied.statusCode, 401);
+  await scannerApp.close();
+
+  const adminApp = await buildApp(fakeDb({ eligible: true, expiry_date: null }, 'admin'), false);
+  const lookup = await adminApp.inject({ method: 'POST', url: '/api/admin/lookup', ...auth, payload: { studentNumber: '00123' } });
+  assert.equal(lookup.statusCode, 200);
+  assert.deepEqual(lookup.json(), { studentNumber: '00123', status: 'eligible', record: { eligible: true, expiry_date: null } });
+  await adminApp.close();
+});
+
 test('requests without a CSRF token are rejected even when neither cookie nor header is present', async () => {
   const app = await buildApp(fakeDb(undefined), false);
   const reply = await app.inject({ method: 'POST', url: '/api/verify', cookies: { session: 's' }, payload: { studentNumber: '12345' } });

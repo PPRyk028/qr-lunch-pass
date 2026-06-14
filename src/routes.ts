@@ -71,4 +71,11 @@ export async function routes(app: FastifyInstance, { db, secureCookies }: { db: 
     return { status: eligibilityStatus(await findEligibility(studentNumber(request))) };
   });
 
+  app.post('/api/admin/lookup', async (request) => {
+    await authorize(request, 'admin');
+    const number = studentNumber(request);
+    const record = await findEligibility(number);
+    return { studentNumber: number, status: eligibilityStatus(record), record: record ?? null };
+  });
+
 }

@@ -22,5 +22,6 @@ export async function buildApp(db: Pool, production: boolean) {
   const root = [...new Set([resolve('public'), resolve('../dist/public')])];
   await app.register(fastifyStatic, { root });
   app.get('/scan', (_request, reply) => reply.sendFile('scan.html'));
+  app.get('/admin', (_request, reply) => reply.sendFile('admin.html'));
   return app;
 }

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LunchPass Admin</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main class="admin">
+    <h1>LunchPass admin</h1>
+    <p id="login-error" aria-live="polite"></p>
+    <form id="login">
+      <input name="username" autocomplete="username" placeholder="Username" aria-label="Username" required>
+      <input name="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required>
+      <button>Sign in</button>
+    </form>
+    <section id="manager" hidden>
+      <button id="logout">Log out</button>
+      <form id="lookup">
+        <label>Student number <input name="studentNumber" inputmode="numeric" pattern="[0-9]{1,20}" required></label>
+        <button>Search</button>
+      </form>
+      <p id="current" aria-live="polite"></p>
+    </section>
+  </main>
+  <script type="module" src="/admin.js"></script>
+</body>
+</html>
