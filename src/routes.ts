@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { currentStaff, passwordMatches, randomToken, type Role, type Staff } from './auth.js';
-import { eligibilityStatus, validStudentNumber, type EligibilityRow } from './eligibility.js';
+import { transaction } from './db.js';
+import { eligibilityStatus, validExpiry, validStudentNumber, type EligibilityRow } from './eligibility.js';
 
 const sessionSeconds = 8 * 60 * 60;
 
@@ -76,6 +77,27 @@ export async function routes(app: FastifyInstance, { db, secureCookies }: { db: 
     const number = studentNumber(request);
     const record = await findEligibility(number);
     return { studentNumber: number, status: eligibilityStatus(record), record: record ?? null };
+  });
+
+  app.put('/api/admin/eligibility', async (request) => {
+    const staff = await authorize(request, 'admin');
+    const { studentNumber, eligible, expiryDate } = body(request);
+    if (!validStudentNumber(studentNumber) || typeof eligible !== 'boolean' || !validExpiry(expiryDate)) throw new HttpError(400, 'Invalid eligibility update');
+    await transaction(db, async (client) => {
+      // Serialise all writes for this student, including first writes that have no row to lock,
+      // so the audited old values are exact. This endpoint is the only writer of eligibility.
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [studentNumber]);
+      const { rows: [old] } = await client.query('SELECT eligible, expiry_date::text FROM eligibility WHERE student_number = $1', [studentNumber]);
+      await client.query(
+        `INSERT INTO eligibility (student_number, eligible, expiry_date, updated_at) VALUES ($1, $2, $3, now())
+         ON CONFLICT (student_number) DO UPDATE SET eligible = EXCLUDED.eligible, expiry_date = EXCLUDED.expiry_date, updated_at = now()`,
+        [studentNumber, eligible, expiryDate]);
+      await client.query(
+        `INSERT INTO audit_log (student_number, old_eligible, new_eligible, old_expiry, new_expiry, changed_by)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [studentNumber, old?.eligible ?? null, eligible, old?.expiry_date ?? null, expiryDate, staff.id]);
+    });
+    return { status: eligibilityStatus({ eligible, expiry_date: expiryDate }) };
   });
 
 }
