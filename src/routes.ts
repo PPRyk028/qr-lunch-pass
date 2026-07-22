@@ -100,4 +100,12 @@ export async function routes(app: FastifyInstance, { db, secureCookies }: { db: 
     return { status: eligibilityStatus({ eligible, expiry_date: expiryDate }) };
   });
 
+  app.post('/api/admin/history', async (request) => {
+    await authorize(request, 'admin');
+    const { rows } = await db.query(
+      `SELECT a.old_eligible, a.new_eligible, a.old_expiry::text, a.new_expiry::text, a.changed_at, u.username AS changed_by
+       FROM audit_log a JOIN staff_users u ON u.id = a.changed_by WHERE a.student_number = $1
+       ORDER BY a.changed_at DESC, a.id DESC LIMIT 100`, [studentNumber(request)]);
+    return { history: rows };
+  });
 }
