@@ -15,13 +15,13 @@ const expiryInput = editForm.querySelector<HTMLInputElement>('[name=expiryDate]'
 const saveButton = editForm.querySelector<HTMLButtonElement>('button')!;
 const history = document.querySelector<HTMLElement>('#history')!;
 let shownStudent = '';
+let latestLookup = 0;
+let saving = false;
 
-function setBusy(busy: boolean) {
-  lookupInput.disabled = busy;
-  searchButton.disabled = busy;
-  eligibleInput.disabled = busy;
-  expiryInput.disabled = busy;
-  saveButton.disabled = busy;
+function setEditable(editable: boolean) {
+  eligibleInput.disabled = !editable;
+  expiryInput.disabled = !editable;
+  saveButton.disabled = !editable;
 }
 
 function renderHistory(changes: Change[]) {
@@ -43,19 +43,24 @@ function renderHistory(changes: Change[]) {
 }
 
 async function showStudent(number: string) {
+  const lookupId = ++latestLookup;
   shownStudent = '';
+  setEditable(false);
   editForm.hidden = true;
   current.textContent = '';
   history.textContent = '';
   try {
     const [lookup, audit] = await Promise.all([api('/api/admin/lookup', { studentNumber: number }), api('/api/admin/history', { studentNumber: number })]);
+    if (lookupId !== latestLookup) return;
     shownStudent = number;
     current.textContent = `Student ${number} — current eligibility: ${lookup.status.replace('_', ' ')}`;
     eligibleInput.checked = lookup.record?.eligible ?? false;
     expiryInput.value = lookup.record?.expiry_date ?? '';
+    setEditable(true);
     editForm.hidden = false;
     renderHistory(audit.history);
   } catch {
+    if (lookupId !== latestLookup) return;
     current.textContent = 'Lookup failed.';
   }
 }
@@ -78,31 +83,32 @@ loginForm.addEventListener('submit', async (event) => {
 
 lookupForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (searchButton.disabled) return;
-  const number = lookupInput.value;
-  setBusy(true);
-  try {
-    await showStudent(number);
-  } finally {
-    setBusy(false);
-  }
+  if (saving) return;
+  await showStudent(lookupInput.value);
 });
 
 editForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (saveButton.disabled || !shownStudent) return;
+  if (saving || !shownStudent || saveButton.disabled) return;
   const studentNumber = shownStudent;
   const eligible = eligibleInput.checked;
   const expiryDate = expiryInput.value || null;
-  setBusy(true);
+  saving = true;
+  lookupInput.disabled = true;
+  searchButton.disabled = true;
+  setEditable(false);
   try {
     await api('/api/admin/eligibility', { studentNumber, eligible, expiryDate }, 'PUT');
-    await showStudent(studentNumber);
   } catch {
+    setEditable(true);
     current.textContent = `Student ${studentNumber} — save failed.`;
+    return;
   } finally {
-    setBusy(false);
+    saving = false;
+    lookupInput.disabled = false;
+    searchButton.disabled = false;
   }
+  await showStudent(studentNumber);
 });
 
 document.querySelector('#logout')!.addEventListener('click', () => {
