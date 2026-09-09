@@ -53,13 +53,14 @@ export async function routes(app: FastifyInstance, { db, secureCookies }: { db: 
     if (!user || !(await passwordMatches(password, user.password_hash))) throw new HttpError(401, 'Invalid credentials');
     const session = randomToken();
     const csrf = randomToken();
+    await db.query('DELETE FROM sessions WHERE expires_at <= now()');
     await db.query('INSERT INTO sessions (id, staff_user_id, expires_at) VALUES ($1, $2, now() + make_interval(secs => $3))', [session, user.id, sessionSeconds]);
     reply.setCookie('session', session, cookieOptions).setCookie('csrf', csrf, cookieOptions);
     return { role: user.role, csrf };
   });
 
   app.post('/api/logout', async (request, reply) => {
-    if (request.cookies.session) {
+    if (await currentStaff(db, request.cookies.session)) {
       verifyCsrf(request);
       await db.query('DELETE FROM sessions WHERE id = $1', [request.cookies.session]);
     }

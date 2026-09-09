@@ -15,7 +15,8 @@ export async function login(form: HTMLFormElement): Promise<string> {
   return data.role;
 }
 
-export async function logout() {
+export async function logout(cleanup?: () => void) {
   await api('/api/logout');
+  cleanup?.();
   window.location.reload();
 }

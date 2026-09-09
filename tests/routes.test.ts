@@ -52,3 +52,24 @@ test('requests without a CSRF token are rejected even when neither cookie nor he
   assert.equal(reply.statusCode, 403);
   await app.close();
 });
+
+test('logout requires CSRF for live sessions, revokes the session, and succeeds idempotently on retry', async () => {
+  const app = await buildApp(fakeDb(undefined), false);
+  const missingCsrf = await app.inject({ method: 'POST', url: '/api/logout', cookies: { session: 's', csrf: 'c' }, payload: {} });
+  assert.equal(missingCsrf.statusCode, 403);
+  const stillLive = await app.inject({ method: 'POST', url: '/api/verify', ...auth, payload: { studentNumber: '12345' } });
+  assert.equal(stillLive.statusCode, 200);
+
+  const reply = await app.inject({ method: 'POST', url: '/api/logout', ...auth, payload: {} });
+  assert.equal(reply.statusCode, 200);
+  assert.match(String(reply.headers['set-cookie']), /session=;/);
+  const afterLogout = await app.inject({ method: 'POST', url: '/api/verify', ...auth, payload: { studentNumber: '12345' } });
+  assert.equal(afterLogout.statusCode, 401);
+
+  // If the first logout response was lost in transit, retrying with the already-ended session succeeds and clears cookies.
+  const retry = await app.inject({ method: 'POST', url: '/api/logout', ...auth, payload: {} });
+  assert.equal(retry.statusCode, 200);
+  assert.match(String(retry.headers['set-cookie']), /session=;/);
+  assert.match(String(retry.headers['set-cookie']), /csrf=;/);
+  await app.close();
+});

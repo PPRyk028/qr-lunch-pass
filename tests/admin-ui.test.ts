@@ -99,3 +99,23 @@ test('a superseded lookup response is discarded', async () => {
   answerLookup('404', 'not_eligible', { eligible: false, expiry_date: null });
   await settle();
 });
+
+test('logout reloads only after the server confirms logout', async () => {
+  requests.length = 0;
+  const logout = document.querySelector('#logout');
+  void logout.dispatch('click');
+  take('/api/logout').fail();
+  await settle();
+  assert.equal(reloads.length, 0);
+  assert.equal(loginError.textContent, 'Log out failed. Try again.');
+
+  void logout.dispatch('click');
+  take('/api/logout').respond(500, { error: 'Internal server error' });
+  await settle();
+  assert.equal(reloads.length, 0);
+
+  void logout.dispatch('click');
+  take('/api/logout').respond(200, { ok: true });
+  await settle();
+  assert.equal(reloads.length, 1);
+});
