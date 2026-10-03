@@ -8,21 +8,21 @@ export function createDatabase(): Pool {
 
 export async function transaction<T>(db: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await db.connect();
-  let committed = false;
+  let releaseError: Error | boolean | undefined;
   try {
     await client.query('BEGIN');
     const result = await work(client);
     await client.query('COMMIT');
-    committed = true;
     return result;
-  } finally {
-    if (!committed) {
-      try {
-        await client.query('ROLLBACK');
-      } catch {
-        // The connection is discarded after a failed transaction.
-      }
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (rollbackError) {
+      releaseError = rollbackError instanceof Error ? rollbackError : true;
+      if (error instanceof Error) Object.assign(error, { rollbackError });
     }
-    client.release(!committed);
+    throw error;
+  } finally {
+    releaseError ? client.release(releaseError) : client.release();
   }
 }

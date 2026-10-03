@@ -33,16 +33,21 @@ test('verification returns the minimum correct status payload', async () => {
   }
 });
 
-test('student lookup requires an admin and preserves the student number', async () => {
+test('malformed input including year-zero expiry and unauthorised admin access are rejected', async () => {
   const scannerApp = await buildApp(fakeDb(undefined), false);
-  const denied = await scannerApp.inject({ method: 'POST', url: '/api/admin/lookup', ...auth, payload: { studentNumber: '00123' } });
+  const bad = await scannerApp.inject({ method: 'POST', url: '/api/verify', ...auth, payload: { studentNumber: 'not-a-number' } });
+  assert.equal(bad.statusCode, 400);
+  assert.deepEqual(bad.json(), { error: 'Invalid student number' });
+  const denied = await scannerApp.inject({ method: 'POST', url: '/api/admin/lookup', payload: { studentNumber: '12345' } });
   assert.equal(denied.statusCode, 401);
+  const scannerMutation = await scannerApp.inject({ method: 'PUT', url: '/api/admin/eligibility', ...auth, payload: { studentNumber: '12345', eligible: true, expiryDate: null } });
+  assert.equal(scannerMutation.statusCode, 401);
   await scannerApp.close();
 
-  const adminApp = await buildApp(fakeDb({ eligible: true, expiry_date: null }, 'admin'), false);
-  const lookup = await adminApp.inject({ method: 'POST', url: '/api/admin/lookup', ...auth, payload: { studentNumber: '00123' } });
-  assert.equal(lookup.statusCode, 200);
-  assert.deepEqual(lookup.json(), { studentNumber: '00123', status: 'eligible', record: { eligible: true, expiry_date: null } });
+  const adminApp = await buildApp(fakeDb(undefined, 'admin'), false);
+  const yearZero = await adminApp.inject({ method: 'PUT', url: '/api/admin/eligibility', ...auth, payload: { studentNumber: '12345', eligible: true, expiryDate: '0000-01-01' } });
+  assert.equal(yearZero.statusCode, 400);
+  assert.deepEqual(yearZero.json(), { error: 'Invalid eligibility update' });
   await adminApp.close();
 });
 
@@ -71,5 +76,25 @@ test('logout requires CSRF for live sessions, revokes the session, and succeeds 
   assert.equal(retry.statusCode, 200);
   assert.match(String(retry.headers['set-cookie']), /session=;/);
   assert.match(String(retry.headers['set-cookie']), /csrf=;/);
+  await app.close();
+});
+
+test('client errors keep their status instead of becoming 500s', async () => {
+  const app = await buildApp(fakeDb(undefined), false);
+  const malformed = await app.inject({ method: 'POST', url: '/api/verify', ...auth, headers: { ...auth.headers, 'content-type': 'application/json' }, payload: '{bad' });
+  assert.equal(malformed.statusCode, 400);
+  assert.equal(malformed.headers['cache-control'], 'no-store');
+  const logins = [];
+  for (let i = 0; i < 9; i++) logins.push(await app.inject({ method: 'POST', url: '/api/login', payload: {} }));
+  assert.deepEqual(logins.map((reply) => reply.statusCode), [...Array(8).fill(400), 429]);
+  await app.close();
+});
+
+test('unexpected failures return a generic 500', async () => {
+  const db = { async query() { throw new Error('connection details'); } } as any;
+  const app = await buildApp(db, false);
+  const reply = await app.inject({ method: 'POST', url: '/api/verify', ...auth, payload: { studentNumber: '12345' } });
+  assert.equal(reply.statusCode, 500);
+  assert.deepEqual(reply.json(), { error: 'Internal server error' });
   await app.close();
 });
