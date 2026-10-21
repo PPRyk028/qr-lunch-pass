@@ -41,6 +41,7 @@ export async function seedUsers(db: Pool): Promise<void> {
     ['scanner', env.INITIAL_SCANNER_USERNAME, env.INITIAL_SCANNER_PASSWORD]
   ] as const;
   if (!accounts.every(([, username, password]) => username && password)) {
+    if (env.NODE_ENV === 'production') throw new Error('Initial staff credentials are required for an empty production database');
     return;
   }
   await transaction(db, async (client) => {

@@ -9,7 +9,7 @@ import { routes } from './routes.js';
 const resolve = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 export async function buildApp(db: Pool, production: boolean) {
-  const app = Fastify({ logger: false, bodyLimit: 4 * 1024 });
+  const app = Fastify({ logger: production, bodyLimit: 4 * 1024 });
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
   app.setErrorHandler<FastifyError>((error, request, reply) => {
@@ -19,7 +19,8 @@ export async function buildApp(db: Pool, production: boolean) {
     return reply.code(500).send({ error: 'Internal server error' });
   });
   await app.register(routes, { db, secureCookies: production });
-  const root = [...new Set([resolve('public'), resolve('../dist/public')])];
+  // Outside production the server may run from src, whose compiled browser scripts are in dist.
+  const root = production ? resolve('public') : [...new Set([resolve('public'), resolve('../dist/public')])];
   await app.register(fastifyStatic, { root });
   app.get('/scan', (_request, reply) => reply.sendFile('scan.html'));
   app.get('/admin', (_request, reply) => reply.sendFile('admin.html'));
